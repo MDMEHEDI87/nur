@@ -1,0 +1,6 @@
+{
+  "name": "Garden of Feelings",
+  "description": "A romantic midnight-navy garden proposal experience for Nur Afruja with red roses, white Gardenias, original English and Bangla poetry, local piano music, and interactive touch effects.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
