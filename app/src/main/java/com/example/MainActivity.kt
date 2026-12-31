@@ -183,6 +183,7 @@ private class LocalGardenWebViewClient(
 ) : WebViewClient() {
 
     private val audioCache = HashMap<String, ByteArray>()
+    private var crashRecovered = false
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
         return request.url.host != VIRTUAL_HOST
@@ -194,12 +195,12 @@ private class LocalGardenWebViewClient(
     }
 
     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-        return if (!detail.didCrash()) {
-            true
-        } else {
+        if (!detail.didCrash()) return true
+        if (!crashRecovered) {
+            crashRecovered = true
             view.post { view.loadUrl(ENTRY_URL) }
-            true
         }
+        return true
     }
 
     override fun shouldInterceptRequest(
