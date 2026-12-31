@@ -1,25 +1,31 @@
 /**
- * Multilingual Love — Heart to Blooming Rose Engine
+ * Multilingual Love — Interactive 3D Heart to Word-Woven Blooming Rose
  *
- * Exact continuous sequence on pure black (#000000):
- *  1. 0.0 – 3.4s   Multilingual "I LOVE YOU" words drift in from deep space
- *  2. 3.4 – 5.6s   Words assemble into a dense, glowing 3D volumetric heart
- *  3. 5.6 – 8.9s   Heart smoothly rotates 360° in 3D & beats gently ("lub-dub")
- *  4. 8.9 – 11.4s  Heart twists & morphs continuously into a closed glowing rosebud
- *                  while the crystalline wireframe stem & veined leaves grow downward
- *  5. 11.4 – 12.8s Closed glowing rosebud holds in center
- *  6. 12.8 – 18.4s Multi-layered procedural rose blooms naturally outer → inner
- *  7. 18.4s+       Fully bloomed glowing rose remains gracefully alive forever
+ * Improvements:
+ *  - Razor-sharp, unmistakable classic parametric 3D heart silhouette
+ *    (180 crisp contour words hugging the exact top V-cleft, rounded lobes & sharp tip,
+ *     plus 440 pillowy front/back 3D shell words!)
+ *  - EVERY single word from the heart continuously morphs onto the exact 3D curved
+ *    petals & leaves of the closed rosebud and unfolds petal-by-petal as it blooms!
+ *  - Full interactive 3D orbit drag (1-finger touch / mouse) & pinch-to-zoom / wheel zoom
+ *    on BOTH the heart AND the blooming rose (double-tap/double-click resets view).
+ *  - Soft celestial local background music (./audio/love_rose_ambient.wav) auto-starting
+ *    on first interaction with one discreet minimal mute/unmute icon.
  */
 
 import { UNIQUE_LOVE_PHRASES } from "./languages.js";
 import {
   createRoseStructure,
+  computePetalWorldPoint,
+  computeLeafWorldPoint,
   drawRoseStemAndLeaves,
-  drawRoseHead,
+  drawRoseHeadWireframe,
+  project3D,
+  smoothstep,
 } from "./rose-geometry.js";
 
-const DESIGN_SIZE = 1080; // Square hero coordinate composition
+const DESIGN_SIZE = 1080;
+const ROSE_HEAD_Y = -124;
 const FONT_STACK =
   '"Noto Serif Bengali Local", "Noto Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
 
@@ -41,14 +47,6 @@ function easeInOutCubic(t) {
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 }
 
-function smoothstep(edge0, edge1, x) {
-  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
-  return t * t * (3 - 2 * t);
-}
-
-/**
- * Deterministic PRNG for balanced, reproducible artistry.
- */
 function seededRandom(seed) {
   let s = seed >>> 0;
   return () => {
@@ -58,38 +56,44 @@ function seededRandom(seed) {
 }
 
 /**
- * Taubin 3D implicit heart function (+y up, +x right, +z depth).
- * Returns <= 0 inside the sculpted 3D heart volume.
+ * Classic iconic parametric heart contour (+y up, +x right).
+ * Perfectly clear top V-cleft, lush rounded upper lobes, and sharp bottom tip!
  */
-function heartImplicit(x, y, z) {
-  const a = x * x + 2.25 * z * z + y * y - 1;
-  return a * a * a - x * x * y * y * y - 0.1125 * z * z * y * y * y;
+function heartContour(theta) {
+  const s = Math.sin(theta);
+  const x = 16 * s * s * s;
+  const y =
+    13 * Math.cos(theta) -
+    5 * Math.cos(2 * theta) -
+    2 * Math.cos(3 * theta) -
+    Math.cos(4 * theta);
+  // Normalize roughly into [-1, 1] x [-1.05, 0.82] centered cleanly at (0, -0.05)
+  return { x: x / 16.0, y: (y + 2.2) / 16.2 };
 }
 
 /**
- * Pre-render each multilingual phrase into 2 crisp cached offscreen glow sprites
- * (bright blush-white core tint + rich hot-magenta tint) so 520+ animated 3D words
- * run silky smooth at 60fps on mobile devices with zero per-frame shadowBlur cost.
+ * Crisp cached word sprites with refined glow (tight halo so heart outline stays razor-sharp!).
  */
 function buildWordSpriteCache(phrases) {
   const cache = [];
   const palette = [
-    { fill: "#ffe6f1", glow: "rgba(255, 92, 168, 0.92)" }, // Crisp blush white-pink
-    { fill: "#ff9cc8", glow: "rgba(255, 48, 146, 0.88)" }, // Luminous rose pink
-    { fill: "#ff66ae", glow: "rgba(218, 22, 118, 0.85)" }, // Vibrant magenta
+    { fill: "#fff0f7", glow: "rgba(255, 84, 166, 0.82)" }, // Bright white-pink (contour & inner rose core)
+    { fill: "#ff90c4", glow: "rgba(255, 42, 144, 0.78)" }, // Luminous pink
+    { fill: "#ff55a6", glow: "rgba(210, 18, 114, 0.74)" }, // Rich magenta
+    { fill: "#d9efe4", glow: "rgba(170, 224, 198, 0.65)" }, // Delicate silver-mint accent for leaves
   ];
 
   const probe = document.createElement("canvas").getContext("2d");
-  const baseFontSize = 26;
+  const baseFontSize = 24;
   probe.font = `600 ${baseFontSize}px ${FONT_STACK}`;
 
   for (let i = 0; i < phrases.length; i++) {
     const text = phrases[i];
     const metrics = probe.measureText(text);
-    const padX = 16;
-    const padY = 14;
-    const w = Math.ceil(Math.max(40, metrics.width) + padX * 2);
-    const h = Math.ceil(baseFontSize * 1.5 + padY * 2);
+    const padX = 10;
+    const padY = 9;
+    const w = Math.ceil(Math.max(36, metrics.width) + padX * 2);
+    const h = Math.ceil(baseFontSize * 1.45 + padY * 2);
 
     const variants = palette.map((col) => {
       const c = document.createElement("canvas");
@@ -100,10 +104,9 @@ function buildWordSpriteCache(phrases) {
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.shadowColor = col.glow;
-      g.shadowBlur = 11;
+      g.shadowBlur = 6;
       g.fillStyle = col.fill;
       g.fillText(text, w * 0.5, h * 0.5);
-      // Crisp bright inner core pass
       g.shadowBlur = 0;
       g.fillStyle = col.fill;
       g.fillText(text, w * 0.5, h * 0.5);
@@ -116,14 +119,16 @@ function buildWordSpriteCache(phrases) {
 }
 
 export class MultilingualRoseEngine {
-  constructor(canvas) {
+  constructor(canvas, audioEl, onAudioState) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d", { alpha: false });
+    this.audio = audioEl;
+    this.onAudioState = onAudioState;
 
     this.width = window.innerWidth;
     this.height = window.innerHeight;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.scale = 1;
+    this.baseScale = 1;
     this.cx = 0;
     this.cy = 0;
 
@@ -132,20 +137,192 @@ export class MultilingualRoseEngine {
     this.particles = [];
     this.stars = [];
 
+    // Interactive 3D orbit & pinch/wheel zoom state
+    this.userYaw = 0;
+    this.userPitch = 0;
+    this.velYaw = 0;
+    this.velPitch = 0;
+    this.targetZoom = 1.0;
+    this.currentZoom = 1.0;
+    this.userInteracted = false;
+
+    this.activePointers = new Map();
+    this.isDragging = false;
+    this.lastDragX = 0;
+    this.lastDragY = 0;
+    this.lastPinchDist = 0;
+    this.lastTapTime = 0;
+
+    // Audio state
+    this.audioStarted = false;
+    this.isMuted = false;
+    this.pausedByHost = false;
+    if (this.audio) {
+      this.audio.loop = true;
+      this.audio.volume = 0.56;
+      this.audio.addEventListener("play", () => this.emitAudio());
+      this.audio.addEventListener("pause", () => this.emitAudio());
+    }
+
     this.startTime = null;
     this.rafId = null;
     this.running = false;
 
     this.onResize = this.onResize.bind(this);
+    this.onPointerDown = this.onPointerDown.bind(this);
+    this.onPointerMove = this.onPointerMove.bind(this);
+    this.onPointerUp = this.onPointerUp.bind(this);
+    this.onWheel = this.onWheel.bind(this);
     this.tick = this.tick.bind(this);
 
     this.onResize();
     this.initStars();
+    this.bindInteractions();
     window.addEventListener("resize", this.onResize);
   }
 
+  emitAudio() {
+    if (typeof this.onAudioState === "function" && this.audio) {
+      this.onAudioState({
+        isPlaying: !this.audio.paused && !this.isMuted,
+        isMuted: this.isMuted,
+        started: this.audioStarted,
+      });
+    }
+  }
+
+  tryStartAudio() {
+    if (!this.audio || this.audioStarted || this.isMuted) return;
+    this.audio.volume = 0.56;
+    this.audio
+      .play()
+      .then(() => {
+        this.audioStarted = true;
+        this.emitAudio();
+      })
+      .catch(() => {});
+  }
+
+  toggleMute() {
+    if (!this.audio) return;
+    if (!this.audioStarted) {
+      this.isMuted = false;
+      this.audio.muted = false;
+      this.tryStartAudio();
+      this.emitAudio();
+      return;
+    }
+    this.isMuted = !this.isMuted;
+    this.audio.muted = this.isMuted;
+    if (!this.isMuted && this.audio.paused) {
+      this.audio.play().catch(() => {});
+    }
+    this.emitAudio();
+  }
+
+  onHostPause() {
+    if (this.audio && !this.audio.paused) {
+      this.pausedByHost = true;
+      this.audio.pause();
+    }
+  }
+
+  onHostResume() {
+    if (this.audio && this.pausedByHost && !this.isMuted) {
+      this.pausedByHost = false;
+      this.audio.play().catch(() => {});
+    }
+  }
+
+  bindInteractions() {
+    const el = this.canvas;
+    el.addEventListener("pointerdown", this.onPointerDown);
+    window.addEventListener("pointermove", this.onPointerMove);
+    window.addEventListener("pointerup", this.onPointerUp);
+    window.addEventListener("pointercancel", this.onPointerUp);
+    el.addEventListener("wheel", this.onWheel, { passive: false });
+  }
+
+  onPointerDown(e) {
+    this.tryStartAudio();
+    this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (this.activePointers.size === 1) {
+      // Double-tap resets zoom & pitch smoothly back to hero framing
+      const now = performance.now();
+      if (now - this.lastTapTime < 280) {
+        this.targetZoom = 1.0;
+        this.userPitch = 0;
+        this.velYaw = 0;
+        this.velPitch = 0;
+      }
+      this.lastTapTime = now;
+
+      this.isDragging = true;
+      this.lastDragX = e.clientX;
+      this.lastDragY = e.clientY;
+      this.velYaw = 0;
+      this.velPitch = 0;
+    } else if (this.activePointers.size === 2) {
+      this.isDragging = false;
+      const pts = Array.from(this.activePointers.values());
+      this.lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+    }
+  }
+
+  onPointerMove(e) {
+    if (!this.activePointers.has(e.pointerId)) return;
+    this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (this.activePointers.size === 2) {
+      const pts = Array.from(this.activePointers.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      if (this.lastPinchDist > 8) {
+        const factor = dist / this.lastPinchDist;
+        this.targetZoom = clamp(this.targetZoom * factor, 0.55, 2.85);
+      }
+      this.lastPinchDist = dist;
+      this.userInteracted = true;
+    } else if (this.isDragging && this.activePointers.size === 1) {
+      const dx = e.clientX - this.lastDragX;
+      const dy = e.clientY - this.lastDragY;
+      this.lastDragX = e.clientX;
+      this.lastDragY = e.clientY;
+
+      const dYaw = dx * 0.0085;
+      const dPitch = dy * 0.0072;
+      this.userYaw += dYaw;
+      this.userPitch = clamp(this.userPitch + dPitch, -0.92, 0.92);
+      this.velYaw = dYaw;
+      this.velPitch = dPitch;
+      this.userInteracted = true;
+    }
+  }
+
+  onPointerUp(e) {
+    this.activePointers.delete(e.pointerId);
+    if (this.activePointers.size < 2) {
+      this.lastPinchDist = 0;
+    }
+    if (this.activePointers.size === 1) {
+      const remaining = Array.from(this.activePointers.values())[0];
+      this.isDragging = true;
+      this.lastDragX = remaining.x;
+      this.lastDragY = remaining.y;
+    } else {
+      this.isDragging = false;
+    }
+  }
+
+  onWheel(e) {
+    e.preventDefault();
+    this.tryStartAudio();
+    const delta = -Math.sign(e.deltaY) * 0.12;
+    this.targetZoom = clamp(this.targetZoom * (1 + delta), 0.55, 2.85);
+    this.userInteracted = true;
+  }
+
   async start() {
-    // Wait briefly so bundled Noto Serif Bengali is ready before caching text sprites
     if (document.fonts && document.fonts.ready) {
       await Promise.race([
         document.fonts.ready,
@@ -154,7 +331,8 @@ export class MultilingualRoseEngine {
     }
 
     this.sprites = buildWordSpriteCache(UNIQUE_LOVE_PHRASES);
-    this.initWordParticles();
+    this.initParticles();
+    this.emitAudio();
 
     this.running = true;
     this.startTime = performance.now();
@@ -165,6 +343,12 @@ export class MultilingualRoseEngine {
     this.running = false;
     if (this.rafId) cancelAnimationFrame(this.rafId);
     window.removeEventListener("resize", this.onResize);
+    this.canvas.removeEventListener("pointerdown", this.onPointerDown);
+    window.removeEventListener("pointermove", this.onPointerMove);
+    window.removeEventListener("pointerup", this.onPointerUp);
+    window.removeEventListener("pointercancel", this.onPointerUp);
+    this.canvas.removeEventListener("wheel", this.onWheel);
+    if (this.audio) this.audio.pause();
   }
 
   onResize() {
@@ -179,20 +363,18 @@ export class MultilingualRoseEngine {
 
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
-    // Maintain 1080×1080 proportional composition centered in any viewport
     const minDim = Math.min(this.width, this.height);
-    const maxBoost = this.height > this.width ? 1.06 : 0.96;
-    this.scale = (minDim / DESIGN_SIZE) * maxBoost;
+    this.baseScale = (minDim / DESIGN_SIZE) * (this.height > this.width ? 1.06 : 0.96);
     this.cx = this.width * 0.5;
-    this.cy = this.height * 0.49;
+    this.cy = this.height * 0.5;
   }
 
   initStars() {
     const rng = seededRandom(9973);
-    this.stars = Array.from({ length: 46 }, () => ({
-      x: (rng() - 0.5) * 1160,
-      y: (rng() - 0.5) * 1240,
-      size: 1.5 + rng() * 5.2,
+    this.stars = Array.from({ length: 48 }, () => ({
+      x: (rng() - 0.5) * 1240,
+      y: (rng() - 0.5) * 1300,
+      size: 1.5 + rng() * 5.0,
       phase: rng() * Math.PI * 2,
       speed: 0.7 + rng() * 1.4,
       cross: rng() > 0.36,
@@ -200,77 +382,137 @@ export class MultilingualRoseEngine {
   }
 
   /**
-   * Generate 500 volumetric 3D heart words — ALL genuine multilingual "I LOVE YOU" phrases.
-   * Each word also owns a deterministic conical rosebud target so the heart folds
-   * seamlessly into the glowing closed rosebud with zero cuts.
+   * Build 620 unified word particles that seamlessly become:
+   *  1. Razor-sharp iconic 3D parametric heart (180 crisp contour words + 440 pillowy shell words)
+   *  2. Exact same 620 words morphing onto the 34 curved 3D petals & subtle leaf ribs of the rose!
    */
-  initWordParticles() {
-    const rng = seededRandom(42077);
-    const targetCount = this.width < 460 ? 440 : 520;
-    const heartRadius = 248;
-    const roseHeadY = -128; // matches rose head position in 1080 design coords
+  initParticles() {
+    const rng = seededRandom(54321);
+    const contourCount = this.width < 460 ? 150 : 180;
+    const fillCount = this.width < 460 ? 370 : 440;
+    const leafWordCount = 34; // delicate mint-tinted love words woven along the veined leaves
+    const total = contourCount + fillCount;
 
-    const pts = [];
-    let guard = 0;
-    while (pts.length < targetCount && guard < 40000) {
-      guard++;
-      const x = (rng() * 2 - 1) * 1.25;
-      const y = (rng() * 2 - 1) * 1.25;
-      const z = (rng() * 2 - 1) * 0.78;
-      const f = heartImplicit(x, y, z);
-      if (f <= 0) {
-        // Favor outer shell & soft full interior for unmistakable silhouette + pillowy center
-        const isShell = f > -0.22;
-        if (isShell || rng() > 0.38) {
-          pts.push({ x, y, z, f });
-        }
-      }
+    const heartW = 292;
+    const heartH = 292;
+    const heartDepth = 112;
+
+    const heartPoints = [];
+
+    // A) Crisp iconic outer heart contour — guarantees unmistakable V-cleft, rounded lobes & sharp tip!
+    for (let i = 0; i < contourCount; i++) {
+      const theta = (i / contourCount) * Math.PI * 2;
+      const c = heartContour(theta);
+      // Very thin jitter keeping contour razor-sharp
+      const rScale = 0.985 + (rng() - 0.5) * 0.03;
+      heartPoints.push({
+        hx: c.x * rScale * heartW,
+        hy: -c.y * rScale * heartH - 22,
+        hz: (rng() - 0.5) * 18,
+        isContour: true,
+        rNorm: 1.0,
+      });
     }
 
-    this.particles = pts.map((pt, i) => {
+    // B) Dense pillowy front & back 3D shell filling the exact same parametric heart curve!
+    for (let i = 0; i < fillCount; i++) {
+      const theta = rng() * Math.PI * 2;
+      const c = heartContour(theta);
+      // Concentrate gently toward mid-ring & inner glow while staying STRICTLY inside boundary (<= 0.95)
+      const rScale = Math.pow(rng(), 0.56) * 0.93;
+      // Smooth 3D pillow dome depth tapering to 0 cleanly at edges!
+      const side = i % 2 === 0 ? 1 : -1;
+      const dome = Math.sqrt(Math.max(0, 1 - rScale * rScale));
+      heartPoints.push({
+        hx: c.x * rScale * heartW,
+        hy: -c.y * rScale * heartH - 22,
+        hz: side * dome * heartDepth * (0.72 + rng() * 0.28),
+        isContour: false,
+        rNorm: rScale,
+      });
+    }
+
+    // Assign every single particle to a specific 3D rose petal (or leaf midrib)
+    const petalCount = this.rose.petals.length;
+    const petalTargets = [];
+    const petalWordBudget = total - leafWordCount;
+
+    for (let i = 0; i < petalWordBudget; i++) {
+      // Distribute proportionally across all 34 petals (slightly denser on outer wide petals & bright core)
+      const pIdx = i % petalCount;
+      const petal = this.rose.petals[pIdx];
+      // Favor outer upper arc & graceful belly so each petal's silhouette reads vividly as text!
+      const u = (rng() * 2 - 1) * 0.88;
+      const v = 0.22 + Math.pow(rng(), 0.72) * 0.76;
+      petalTargets.push({ kind: "petal", pIdx, petal, u, v });
+    }
+
+    for (let i = 0; i < leafWordCount; i++) {
+      const leafIdx = i % this.rose.leaves.length;
+      const u = 0.16 + rng() * 0.78;
+      const v = (rng() - 0.5) * 0.95;
+      petalTargets.push({ kind: "leaf", leafIdx, u, v });
+    }
+
+    // Shuffle target assignments gently so the heart folds organically across the entire flower
+    for (let i = petalTargets.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = petalTargets[i];
+      petalTargets[i] = petalTargets[j];
+      petalTargets[j] = tmp;
+    }
+
+    this.particles = heartPoints.map((hp, i) => {
       const spriteIdx = i % this.sprites.length;
-      const distNorm = Math.min(1, Math.hypot(pt.x, pt.y));
+      const target = petalTargets[i];
 
-      // Scattered deep-space origin for Scene 1 (multilingual cloud floating across pure black)
+      // Scattered deep-space origin for Scene 1
       const spreadAngle = rng() * Math.PI * 2;
-      const spreadRadius = 240 + rng() * 520;
-      const scatterX = Math.cos(spreadAngle) * spreadRadius * (0.95 + rng() * 0.35);
-      const scatterY = (rng() - 0.5) * 920;
-      const scatterZ = (rng() - 0.5) * 480;
+      const spreadR = 260 + rng() * 520;
+      const scatterX = Math.cos(spreadAngle) * spreadR;
+      const scatterY = (rng() - 0.5) * 900;
+      const scatterZ = (rng() - 0.5) * 460;
 
-      // Exact 3D heart coordinates (+y inverted for canvas space)
-      const hx = pt.x * heartRadius;
-      const hy = -pt.y * heartRadius - 22; // gently lifted slightly above center
-      const hz = pt.z * heartRadius * 0.92;
+      // Crisp small text sizing so BOTH the heart outline AND individual rose petals remain crystal clear!
+      const heartSize = hp.isContour
+        ? 0.31 + rng() * 0.08
+        : 0.27 + rng() * 0.18 * (1 - hp.rNorm * 0.25);
 
-      // Conical glowing rosebud morph target (golden spiral wrapping the upright bud!)
-      const budT = rng(); // 0 = bright narrow base, 1 = wider ruffled top rim
-      const budAngle = i * 2.399963229728653 + (rng() - 0.5) * 0.25;
-      const budConeR = lerp(12, 92, Math.pow(budT, 0.72)) * (0.68 + rng() * 0.36);
-      const bx = Math.cos(budAngle) * budConeR;
-      const by = roseHeadY + lerp(18, -118, budT) + (rng() - 0.5) * 10;
-      const bz = Math.sin(budAngle) * budConeR;
+      const roseSize =
+        target.kind === "leaf"
+          ? 0.26 + rng() * 0.07
+          : lerp(0.28, 0.36, target.petal.layerIdx / 5) + rng() * 0.06;
 
-      // Brighter blush-white toward heart core & upper highlights, rich magenta at rim
-      const tintIdx = distNorm < 0.42 ? 0 : distNorm < 0.78 ? 1 : 2;
+      // Contour stays super bright blush-white; interior blends pink & magenta smoothly!
+      const heartTint = hp.isContour ? 0 : hp.rNorm < 0.45 ? 0 : hp.rNorm < 0.78 ? 1 : 2;
+      const roseTint =
+        target.kind === "leaf"
+          ? 3 // delicate silver-mint tint matching the leaves!
+          : target.petal.layerIdx <= 1
+          ? 0
+          : target.petal.layerIdx <= 3
+          ? 1
+          : target.v > 0.72
+          ? 0
+          : 2;
 
       return {
         spriteIdx,
-        tintIdx,
+        heartTint,
+        roseTint,
         scatterX,
         scatterY,
         scatterZ,
-        hx,
-        hy,
-        hz,
-        bx,
-        by,
-        bz,
-        budT,
-        baseSize: 0.42 + rng() * 0.38,
-        entryDelay: rng() * 0.45,
+        hx: hp.hx,
+        hy: hp.hy,
+        hz: hp.hz,
+        isContour: hp.isContour,
+        target,
+        heartSize,
+        roseSize,
+        entryDelay: rng() * 0.42,
         twistSign: rng() > 0.5 ? 1 : -1,
-        swirlSpeed: 0.9 + rng() * 0.9,
+        swirlSpeed: 0.85 + rng() * 0.85,
         phase: rng() * Math.PI * 2,
         curX: scatterX,
         curY: scatterY,
@@ -284,13 +526,13 @@ export class MultilingualRoseEngine {
     const ctx = this.ctx;
     ctx.save();
     for (const st of this.stars) {
-      const sx = this.cx + st.x * this.scale;
-      const sy = this.cy + st.y * this.scale;
+      const sx = this.cx + st.x * this.baseScale;
+      const sy = this.cy + st.y * this.baseScale;
       if (sx < -20 || sx > this.width + 20 || sy < -20 || sy > this.height + 20) continue;
 
       const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * st.speed + st.phase));
-      const r = st.size * this.scale * (0.75 + 0.35 * tw);
-      ctx.globalAlpha = tw * 0.62;
+      const r = st.size * this.baseScale * (0.75 + 0.32 * tw);
+      ctx.globalAlpha = tw * 0.58;
       ctx.fillStyle = "#fff0f6";
 
       if (st.cross) {
@@ -319,159 +561,182 @@ export class MultilingualRoseEngine {
     const t = (now - this.startTime) / 1000;
     const ctx = this.ctx;
 
-    // Pure deep black canvas (#000000) — zero overlays, zero clutter
+    // Smooth inertial camera glide for drag & pinch/wheel zoom
+    if (!this.isDragging) {
+      this.userYaw += this.velYaw;
+      this.userPitch = clamp(this.userPitch + this.velPitch, -0.92, 0.92);
+      this.velYaw *= 0.92;
+      this.velPitch *= 0.92;
+    }
+    this.currentZoom += (this.targetZoom - this.currentZoom) * 0.14;
+    const scale = this.baseScale * this.currentZoom;
+
+    // Pure deep black canvas (#000000)
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "#000000";
     ctx.fillRect(0, 0, this.width, this.height);
 
-    // Subtle twinkling 4-point white stars matching the reference video
     this.drawStarField(t);
 
     /* ---------- Timeline Phases ---------- */
-    // 0.0 -> 3.4s  : Multilingual cloud drifts in across pure black
-    // 2.0 -> 5.6s  : Dense 3D heart forms smoothly from real text
-    // 5.6 -> 8.2s  : Full 360° 3D rotation around Y-axis (heart.turn(360))
-    // 8.2 -> 9.3s  : Gentle double heartbeat pulse (heart.beat())
-    // 9.3 -> 11.7s : Heart twists, ribbons & morphs seamlessly into closed rosebud
-    // 10.2 -> 12.6s: Crystalline wireframe stem & veined leaves grow downward
-    // 11.0 -> 12.8s: Glowing pink-magenta closed rosebud solidifies
-    // 12.8 -> 18.6s: Multi-layered rose blooms slowly outer -> inner
-    // 18.6s+       : Fully bloomed glowing rose lives peacefully on black forever
+    const assembleT = easeInOutCubic(smoothstep(0.5, 4.6, t));
+    const wordFadeIn = smoothstep(0.0, 1.15, t);
 
-    const assembleT = easeInOutCubic(smoothstep(0.6, 5.2, t));
-    const wordFadeIn = smoothstep(0.0, 1.35, t);
-
-    // Full 360° Y-axis rotation showing true 3D volume
-    const turnT = smoothstep(5.5, 8.15, t);
-    const rotYHeart = easeInOutCubic(turnT) * Math.PI * 2;
+    // Gentle auto 360° heart rotation (blended cleanly with user drag yaw!)
+    const autoTurnT = smoothstep(5.3, 8.2, t);
+    const autoHeartYaw = easeInOutCubic(autoTurnT) * Math.PI * 2;
 
     // Organic lub-dub double heartbeat pulse right after rotation
     let beatScale = 1.0;
     let beatGlow = 0.0;
-    if (t >= 8.05 && t <= 9.5) {
-      const b1 = Math.exp(-Math.pow((t - 8.42) / 0.14, 2));
-      const b2 = Math.exp(-Math.pow((t - 8.76) / 0.17, 2)) * 0.72;
-      beatScale = 1 + (b1 + b2) * 0.085;
-      beatGlow = (b1 + b2) * 0.35;
+    if (t >= 8.15 && t <= 9.55) {
+      const b1 = Math.exp(-Math.pow((t - 8.48) / 0.14, 2));
+      const b2 = Math.exp(-Math.pow((t - 8.82) / 0.17, 2)) * 0.72;
+      beatScale = 1 + (b1 + b2) * 0.08;
+      beatGlow = (b1 + b2) * 0.34;
     }
 
-    // Continuous twist-and-fold morph from heart into closed rosebud
-    const morphT = easeInOutCubic(smoothstep(9.2, 11.55, t));
-    const wordsToBudFade = 1 - smoothstep(10.85, 12.1, t);
+    // Continuous twist-and-fold morph: Heart Words -> Exact 3D Rosebud Petal Coordinates!
+    const morphT = easeInOutCubic(smoothstep(9.2, 11.75, t));
 
-    // Procedural rosebud, stem, leaves & blooming progress
-    const stemGrowth = easeOutCubic(smoothstep(10.0, 12.75, t));
-    const roseHeadAlpha = smoothstep(10.55, 12.05, t);
-    const bloom = easeInOutCubic(smoothstep(12.8, 18.6, t));
+    // Stem, thorns, veined leaves & subtle wireframe lattice grow beneath the word-woven rosebud
+    const stemGrowth = easeOutCubic(smoothstep(10.1, 12.9, t));
+    const roseWireAlpha = smoothstep(10.65, 12.25, t);
 
-    // Gentle living rose sway & slow subtle turntable drift once bloomed
-    const roseHeadY = this.cy - 128 * this.scale;
-    const roseRotY =
-      t < 18.6
-        ? lerp(0.0, 0.24, smoothstep(11.4, 18.6, t))
-        : 0.24 + Math.sin((t - 18.6) * 0.35) * 0.18;
+    // Natural blooming sequence (outer → middle → inner whorls unfold WITH their words!)
+    const bloom = easeInOutCubic(smoothstep(12.9, 18.8, t));
 
-    // 1. Soft atmospheric radial glow behind the 3D Heart while words dominate
-    if (wordsToBudFade > 0.01) {
-      const heartGlowAlpha = smoothstep(0.9, 4.2, t) * wordsToBudFade * (0.58 + beatGlow);
-      const glowR = lerp(190, 320, assembleT) * this.scale * beatScale;
-      const glowY = lerp(this.cy - 18 * this.scale, roseHeadY - 12 * this.scale, morphT);
-      const grad = ctx.createRadialGradient(this.cx, glowY, 8 * this.scale, this.cx, glowY, glowR);
-      grad.addColorStop(0, `rgba(255, 76, 162, ${0.52 * heartGlowAlpha})`);
-      grad.addColorStop(0.42, `rgba(204, 24, 108, ${0.26 * heartGlowAlpha})`);
+    // Unified 3D interactive camera angles (blend smooth hero angle + user's live drag!)
+    const autoRoseYaw =
+      t < 18.8
+        ? lerp(0.0, 0.22, smoothstep(11.6, 18.8, t))
+        : 0.22 + (this.userInteracted ? 0 : Math.sin((t - 18.8) * 0.35) * 0.18);
+    const autoRosePitch = lerp(0.14, 0.56, smoothstep(12.9, 18.8, t));
+
+    const rotY = lerp(autoHeartYaw, autoRoseYaw, morphT) + this.userYaw;
+    const rotX = lerp(0.0, autoRosePitch, morphT) + this.userPitch;
+
+    const fov = 960;
+
+    // 1. Soft pink-magenta heart aura while in heart form
+    if (morphT < 0.96) {
+      const auraAlpha = smoothstep(0.9, 3.8, t) * (1 - morphT) * (0.48 + beatGlow);
+      const glowR = lerp(180, 315, assembleT) * scale * beatScale;
+      const headProj = project3D(0, -18, 0, rotY, rotX, fov, this.cx, this.cy, scale);
+      const grad = ctx.createRadialGradient(headProj.sx, headProj.sy, 8 * scale, headProj.sx, headProj.sy, glowR);
+      grad.addColorStop(0, `rgba(255, 62, 152, ${0.42 * auraAlpha})`);
+      grad.addColorStop(0.45, `rgba(200, 20, 108, ${0.2 * auraAlpha})`);
       grad.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.globalCompositeOperation = "lighter";
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(this.cx, glowY, glowR, 0, Math.PI * 2);
+      ctx.arc(headProj.sx, headProj.sy, glowR, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalCompositeOperation = "source-over";
     }
 
-    // 2. Render Multilingual Text Cloud → 3D Heart → Twisting Silk Morph → Closed Rosebud
-    if (wordsToBudFade > 0.008 && this.sprites.length > 0) {
-      const fov = 940;
-      const twistBell = Math.sin(morphT * Math.PI); // peaks midway through fold for dramatic ribbon swirl!
+    // 2. Subtle crystalline stem, thorns & veined leaves wireframe (rotates & zooms with user touch!)
+    if (stemGrowth > 0.005) {
+      drawRoseStemAndLeaves(ctx, this.rose, stemGrowth, bloom, t, rotY, rotX, this.cx, this.cy, scale, ROSE_HEAD_Y);
+    }
+
+    // 3. Delicate whisper-fine petal wireframe & radiant glow behind the word-woven petals
+    if (roseWireAlpha > 0.005) {
+      drawRoseHeadWireframe(ctx, this.rose, roseWireAlpha, bloom, t, rotY, rotX, this.cx, this.cy, scale, ROSE_HEAD_Y);
+    }
+
+    // 4. Unified 620 Multilingual Words: Cloud → Razor-Sharp 3D Heart → Twisting Morph → Blooming Rose!
+    if (this.sprites.length > 0) {
+      const twistBell = Math.sin(morphT * Math.PI);
       const showTrails = twistBell > 0.08;
-
-      const cosY = Math.cos(rotYHeart);
-      const sinY = Math.sin(rotYHeart);
-
       const projected = [];
+
       for (const p of this.particles) {
-        // Entry stagger so words appear gracefully instead of all popping on frame 1
-        const localEntry = smoothstep(p.entryDelay, p.entryDelay + 1.0, t);
+        const localEntry = smoothstep(p.entryDelay, p.entryDelay + 0.9, t);
         if (localEntry <= 0.01) continue;
 
         const localAssemble = easeInOutCubic(
-          clamp((assembleT - p.entryDelay * 0.28) / (1 - p.entryDelay * 0.28), 0, 1)
+          clamp((assembleT - p.entryDelay * 0.25) / (1 - p.entryDelay * 0.25), 0, 1)
         );
 
-        // Gently drifting scattered cloud → sculpted 3D heart
-        const driftX = Math.sin(t * 0.48 + p.phase) * 26 * (1 - localAssemble);
-        const driftY = Math.cos(t * 0.42 + p.phase) * 22 * (1 - localAssemble);
+        // Position in Cloud → 3D Heart space
+        const driftX = Math.sin(t * 0.48 + p.phase) * 24 * (1 - localAssemble);
+        const driftY = Math.cos(t * 0.42 + p.phase) * 20 * (1 - localAssemble);
 
         let x = lerp(p.scatterX + driftX, p.hx * beatScale, localAssemble);
         let y = lerp(p.scatterY + driftY, p.hy * beatScale, localAssemble);
         let z = lerp(p.scatterZ, p.hz * beatScale, localAssemble);
 
-        // Apply 3D Y-axis heart rotation during Scene 2B
-        const rx = x * cosY + z * sinY;
-        const rz = -x * sinY + z * cosY;
-        x = rx;
-        z = rz;
-
-        // Smooth continuous helical fold from heart into closed rosebud!
-        if (morphT > 0.001) {
-          const swirlAngle = twistBell * (1.8 + (1 - p.budT) * 1.4) * p.swirlSpeed;
-          const swirlR = lerp(Math.hypot(x, z), Math.hypot(p.bx, p.bz), morphT);
-          const origAngle = Math.atan2(z, x);
-          const budAngle = Math.atan2(p.bz, p.bx);
-          const ang = origAngle + (budAngle - origAngle) * morphT + swirlAngle * 0.55;
-
-          const mx = Math.cos(ang) * swirlR;
-          const mz = Math.sin(ang) * swirlR;
-          // Horizontal silk shear streak effect mirroring frame 00:05
-          const ribbonShear = Math.sin((y + 120) * 0.018 + t * 5.0) * twistBell * 72 * p.twistSign;
-
-          x = mx + ribbonShear;
-          z = mz;
-          y = lerp(y, p.by, morphT);
-        } else {
-          // Gentle floating bob when heart rests in center
-          y += Math.sin(t * 1.15) * 8 * localAssemble;
+        if (morphT < 0.01) {
+          y += Math.sin(t * 1.15) * 6 * localAssemble;
         }
 
-        const persp = fov / (fov + z + 300);
-        const sx = this.cx + x * persp * this.scale;
-        const sy = this.cy + y * persp * this.scale;
+        // Exact target position on its 3D Rose Petal (or leaf!) — updates LIVE as bloom unfolds!
+        let tx = x;
+        let ty = y;
+        let tz = z;
+        let targetVisible = 1.0;
 
-        // Track previous screen position for silky glowing fold trails
+        if (morphT > 0.001) {
+          if (p.target.kind === "petal") {
+            const wp = computePetalWorldPoint(p.target.petal, p.target.u, p.target.v, bloom, t, ROSE_HEAD_Y);
+            tx = wp.wx;
+            ty = wp.wy;
+            tz = wp.wz;
+          } else {
+            const wp = computeLeafWorldPoint(this.rose, p.target.leafIdx, p.target.u, p.target.v, stemGrowth, t, ROSE_HEAD_Y);
+            tx = wp.wx;
+            ty = wp.wy;
+            tz = wp.wz;
+            targetVisible = wp.lfGrowth;
+          }
+
+          // Smooth spiral silk fold blending Heart → Rosebud Petal Surface
+          const swirlAngle = twistBell * 2.1 * p.swirlSpeed;
+          const baseR = lerp(Math.hypot(x, z), Math.hypot(tx, tz), morphT);
+          const origAng = Math.atan2(z, x);
+          const tgtAng = Math.atan2(tz, tx);
+          let dAng = tgtAng - origAng;
+          while (dAng > Math.PI) dAng -= Math.PI * 2;
+          while (dAng < -Math.PI) dAng += Math.PI * 2;
+          const ang = origAng + dAng * morphT + swirlAngle * 0.45;
+          const ribbonShear = Math.sin((y + 120) * 0.018 + t * 5.0) * twistBell * 58 * p.twistSign;
+
+          x = Math.cos(ang) * baseR + ribbonShear;
+          z = Math.sin(ang) * baseR;
+          y = lerp(y, ty, morphT);
+        }
+
+        const proj = project3D(x, y, z, rotY, rotX, fov, this.cx, this.cy, scale);
+
         if (showTrails) {
           p.prevX = p.curX;
           p.prevY = p.curY;
         } else {
-          p.prevX = sx;
-          p.prevY = sy;
+          p.prevX = proj.sx;
+          p.prevY = proj.sy;
         }
-        p.curX = sx;
-        p.curY = sy;
+        p.curX = proj.sx;
+        p.curY = proj.sy;
 
-        const depthAlpha = clamp(lerp(0.28, 1.0, (persp - 0.52) / 0.72), 0.16, 1.0);
+        // Clearer front-back depth separation for crisp 3D silhouette readability
+        const depthAlpha = clamp(lerp(0.32, 1.0, (proj.persp - 0.56) / 0.68), 0.18, 1.0);
+        const contourBoost = p.isContour && morphT < 0.6 ? 1.15 : 1.0;
+
         projected.push({
           p,
-          sx,
-          sy,
-          z,
-          persp,
-          alpha: depthAlpha * localEntry * wordFadeIn * wordsToBudFade,
+          sx: proj.sx,
+          sy: proj.sy,
+          z: proj.depth,
+          persp: proj.persp,
+          alpha: Math.min(1, depthAlpha * localEntry * wordFadeIn * contourBoost * lerp(1, targetVisible, morphT)),
         });
       }
 
-      // Depth-sort back-to-front so front words glow crisply over back layers
+      // Depth-sort back-to-front
       projected.sort((a, b) => b.z - a.z);
 
-      // Draw soft glowing horizontal silk streaks during the twist-fold morph (00:05!)
+      // Silky glowing horizontal motion streaks during the fold morph
       if (showTrails) {
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
@@ -479,63 +744,30 @@ export class MultilingualRoseEngine {
         for (const item of projected) {
           const dx = item.sx - item.p.prevX;
           const dy = item.sy - item.p.prevY;
-          if (dx * dx + dy * dy < 16) continue;
-          ctx.strokeStyle = `rgba(255, 108, 180, ${item.alpha * twistBell * 0.42})`;
-          ctx.lineWidth = 2.2 * item.persp * this.scale;
+          if (dx * dx + dy * dy < 14) continue;
+          ctx.strokeStyle = `rgba(255, 108, 180, ${item.alpha * twistBell * 0.36})`;
+          ctx.lineWidth = Math.max(0.8, 1.8 * item.persp * scale);
           ctx.beginPath();
-          ctx.moveTo(item.p.prevX - dx * 2.1, item.p.prevY - dy * 2.1);
+          ctx.moveTo(item.p.prevX - dx * 2.0, item.p.prevY - dy * 2.0);
           ctx.lineTo(item.sx, item.sy);
           ctx.stroke();
         }
         ctx.restore();
       }
 
-      // Draw every real multilingual "I LOVE YOU" text sprite
+      // Render every real multilingual "I LOVE YOU" word across Heart -> Rosebud -> Full Bloom!
       for (const item of projected) {
         const sp = this.sprites[item.p.spriteIdx];
-        const img = sp.variants[item.p.tintIdx];
-        const wordScale =
-          item.p.baseSize *
-          item.persp *
-          this.scale *
-          lerp(1.0, 0.76, morphT);
-        const dw = sp.w * wordScale;
-        const dh = sp.h * wordScale;
+        const tintIdx = morphT < 0.55 ? item.p.heartTint : item.p.roseTint;
+        const img = sp.variants[tintIdx];
+        const wScale = lerp(item.p.heartSize, item.p.roseSize, morphT) * item.persp * scale;
+        const dw = sp.w * wScale;
+        const dh = sp.h * wScale;
 
-        ctx.globalAlpha = Math.min(1, item.alpha * (1 + beatGlow * 0.4));
+        ctx.globalAlpha = Math.min(1, item.alpha * (1 + beatGlow * 0.35));
         ctx.drawImage(img, item.sx - dw * 0.5, item.sy - dh * 0.5, dw, dh);
       }
       ctx.globalAlpha = 1;
-    }
-
-    // 3. Procedural Crystalline Wireframe Stem, Thorns & Veined Leaves (grows out below rosebud!)
-    if (stemGrowth > 0.005) {
-      drawRoseStemAndLeaves(
-        ctx,
-        this.rose,
-        stemGrowth,
-        bloom,
-        t,
-        roseRotY,
-        this.cx,
-        roseHeadY,
-        this.scale
-      );
-    }
-
-    // 4. Procedural Multi-Layered Glowing Pink-Magenta Rose (bud → natural slow full bloom → alive forever!)
-    if (roseHeadAlpha > 0.005) {
-      drawRoseHead(
-        ctx,
-        this.rose,
-        roseHeadAlpha,
-        bloom,
-        t,
-        roseRotY,
-        this.cx,
-        roseHeadY,
-        this.scale
-      );
     }
 
     this.rafId = requestAnimationFrame(this.tick);

@@ -8,18 +8,48 @@
   <link rel="stylesheet" href="./styles/main.css" />
 </head>
 <body>
-  <canvas id="scene-canvas" aria-label="Multilingual love words forming a heart and blooming into a glowing rose"></canvas>
+  <canvas id="scene-canvas" aria-label="Interactive 3D multilingual love heart blooming into a rose"></canvas>
+
+  <button type="button" id="sound-toggle" class="sound-toggle" aria-label="Toggle music" title="Toggle music">
+    <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M11 5L6 9H3a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3l5 4V5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7M18.6 5.8a8.8 8.8 0 0 1 0 12.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+    </svg>
+    <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M11 5L6 9H3a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3l5 4V5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+      <path d="M21 9l-6 6M15 9l6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+    </svg>
+  </button>
+
+  <audio id="bg-audio" src="./audio/love_rose_ambient.wav" preload="auto" loop></audio>
 
   <script type="module">
     import { MultilingualRoseEngine } from "./js/engine.js";
 
     const canvas = document.getElementById("scene-canvas");
-    const engine = new MultilingualRoseEngine(canvas);
+    const audio = document.getElementById("bg-audio");
+    const soundBtn = document.getElementById("sound-toggle");
+
+    const engine = new MultilingualRoseEngine(canvas, audio, (state) => {
+      soundBtn.classList.toggle("is-playing", state.isPlaying);
+      soundBtn.classList.toggle("is-muted", state.isMuted);
+    });
+
+    soundBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      engine.toggleMute();
+    });
+
     engine.start();
 
-    // Optional clean hooks for host container lifecycle
-    window.RoseScene = {
-      destroy: () => engine.destroy(),
+    window.GardenApp = {
+      handleBack: () => false,
+      onHostPause: () => engine.onHostPause(),
+      onHostResume: () => engine.onHostResume(),
+      setInsets: (_top, rightPx, bottomPx, _left) => {
+        document.documentElement.style.setProperty("--safe-right", `${Math.max(0, Number(rightPx) || 0)}px`);
+        document.documentElement.style.setProperty("--safe-bottom", `${Math.max(0, Number(bottomPx) || 0)}px`);
+      },
     };
   </script>
 </body>
