@@ -142,11 +142,13 @@ function buildWordAtlas(phrases) {
 }
 
 export class MultilingualRoseEngine {
-  constructor(canvas, audioEl, onAudioState) {
+  constructor(canvas, audioEl, onAudioState, onCaptionToggle) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d", { alpha: false });
     this.audio = audioEl;
     this.onAudioState = onAudioState;
+    this.onCaptionToggle = onCaptionToggle;
+    this.captionShown = false;
 
     this.width = window.innerWidth;
     this.height = window.innerHeight;
@@ -628,6 +630,14 @@ export class MultilingualRoseEngine {
 
     // Natural blooming sequence (outer → middle → inner whorls unfold WITH their words!)
     const bloom = easeInOutCubic(smoothstep(12.9, 18.8, t));
+
+    // Gently reveal the subtle info typography below the rose once it begins blooming open
+    if (!this.captionShown && bloom >= 0.42) {
+      this.captionShown = true;
+      if (typeof this.onCaptionToggle === "function") {
+        this.onCaptionToggle(true);
+      }
+    }
 
     // Unified 3D interactive camera angles (blend smooth hero angle + user's live drag!)
     const autoRoseYaw =

@@ -10,6 +10,15 @@
 <body>
   <canvas id="scene-canvas" aria-label="Interactive 3D multilingual love heart blooming into a rose"></canvas>
 
+  <aside id="rose-caption" class="rose-caption" aria-live="polite">
+    <div class="caption-rule" aria-hidden="true"></div>
+    <p class="caption-title">WOVEN IN <span id="lang-count">110</span> LANGUAGES</p>
+    <p class="caption-body">
+      “I Love You” — blooming from one heart across English, বাংলা, 日本語, 한국어, 中文, العربية, Español, Français, हिन्दी, Русский, Türkçe &amp; <span id="lang-more">99</span> more tongues.
+    </p>
+    <p class="caption-hint">drag to rotate &middot; pinch to zoom &middot; double-tap to reset</p>
+  </aside>
+
   <button type="button" id="sound-toggle" class="sound-toggle" aria-label="Toggle music" title="Toggle music">
     <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M11 5L6 9H3a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3l5 4V5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
@@ -25,15 +34,30 @@
 
   <script type="module">
     import { MultilingualRoseEngine } from "./js/engine.js";
+    import { UNIQUE_LOVE_PHRASES } from "./js/languages.js";
 
     const canvas = document.getElementById("scene-canvas");
     const audio = document.getElementById("bg-audio");
     const soundBtn = document.getElementById("sound-toggle");
+    const captionEl = document.getElementById("rose-caption");
+    const countEl = document.getElementById("lang-count");
+    const moreEl = document.getElementById("lang-more");
 
-    const engine = new MultilingualRoseEngine(canvas, audio, (state) => {
-      soundBtn.classList.toggle("is-playing", state.isPlaying);
-      soundBtn.classList.toggle("is-muted", state.isMuted);
-    });
+    const totalLangs = UNIQUE_LOVE_PHRASES.length;
+    countEl.textContent = String(totalLangs);
+    moreEl.textContent = String(Math.max(0, totalLangs - 11));
+
+    const engine = new MultilingualRoseEngine(
+      canvas,
+      audio,
+      (state) => {
+        soundBtn.classList.toggle("is-playing", state.isPlaying);
+        soundBtn.classList.toggle("is-muted", state.isMuted);
+      },
+      (visible) => {
+        captionEl.classList.toggle("is-visible", visible);
+      }
+    );
 
     soundBtn.addEventListener("click", (e) => {
       e.stopPropagation();
