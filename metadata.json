@@ -1,6 +1,6 @@
 {
-  "name": "Garden of Feelings",
-  "description": "A romantic midnight-navy garden proposal experience for Nur Afruja with red roses, white Gardenias, original English and Bangla poetry, local piano music, and interactive touch effects.",
+  "name": "Multilingual Love",
+  "description": "Procedural 3D animation transforming 100+ multilingual I Love You phrases into a glowing rotating heart, a closed crystalline rosebud, and a blooming pink-magenta wireframe rose on pure black.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

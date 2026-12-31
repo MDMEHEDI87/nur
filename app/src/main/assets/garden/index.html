@@ -3,170 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#071426" />
-  <meta name="description" content="A Garden of Feelings — A romantic midnight-navy garden proposal experience dedicated to Nur Afruja from Mehedi Hasan." />
-  <title>A Garden of Feelings — Nur Afruja</title>
-  <link rel="icon" type="image/jpeg" href="./images/gardenia_blossoms.jpg" />
-  <link rel="stylesheet" href="./styles/garden.css" />
+  <meta name="theme-color" content="#000000" />
+  <title>Multilingual Love</title>
+  <link rel="stylesheet" href="./styles/main.css" />
 </head>
-<body class="lang-en scene-opening">
-  <div class="viewport-frame" id="viewport-frame">
-    <main class="garden-stage" id="garden-stage" aria-live="polite">
+<body>
+  <canvas id="scene-canvas" aria-label="Multilingual love words forming a heart and blooming into a glowing rose"></canvas>
 
-      <!-- Layered photographic & atmospheric backdrop -->
-      <div class="backdrop-layer" id="backdrop-layer" aria-hidden="true">
-        <div class="bg-plate bg-plate-garden is-active" data-plate="garden"></div>
-        <div class="bg-plate bg-plate-roses" data-plate="roses"></div>
-        <div class="bg-plate bg-plate-gardenia" data-plate="gardenia"></div>
-        <div class="bg-plate bg-plate-sky" data-plate="sky"></div>
-        <div class="bg-plate bg-plate-proposal" data-plate="proposal"></div>
-        <div class="bg-plate bg-plate-peace" data-plate="peace"></div>
-        <div class="atmosphere-mist"></div>
-        <div class="moonlight-halo" id="moonlight-halo"></div>
-        <div class="scrim-vignette" id="scrim-vignette"></div>
-      </div>
+  <script type="module">
+    import { MultilingualRoseEngine } from "./js/engine.js";
 
-      <!-- Ambient sky, fireflies, drifting rose & gardenia petals -->
-      <canvas class="fx-canvas" id="ambient-canvas" aria-hidden="true"></canvas>
+    const canvas = document.getElementById("scene-canvas");
+    const engine = new MultilingualRoseEngine(canvas);
+    engine.start();
 
-      <!-- Blooming entry veil animation -->
-      <div class="bloom-veil" id="bloom-veil" aria-hidden="true"></div>
-
-      <!-- Top safe-area persistent header: delicate monogram & EN / বাংলা switcher -->
-      <header class="top-hud" id="top-hud">
-        <div class="hud-brand" id="hud-brand" data-touch-zone="heart" role="text">
-          <span class="brand-dot" aria-hidden="true"></span>
-          <span class="brand-text" id="brand-text">A Garden of Feelings</span>
-        </div>
-
-        <div class="lang-switcher" role="group" aria-label="Language switcher">
-          <button type="button" class="lang-btn is-active" id="lang-en" data-lang="en" aria-pressed="true">English</button>
-          <button type="button" class="lang-btn" id="lang-bn" data-lang="bn" aria-pressed="false">বাংলা</button>
-        </div>
-      </header>
-
-      <!-- Full-screen scene viewport (no swipe, button-only chapter turns) -->
-      <section class="scene-container" id="scene-container">
-        <article class="scene-card" id="scene-mount"></article>
-      </section>
-
-      <!-- Floating bottom music control & chapter navigation dock -->
-      <footer class="bottom-hud" id="bottom-hud">
-        <!-- Expandable Music Volume Popover -->
-        <div class="volume-popover" id="volume-popover" hidden>
-          <label class="volume-label" id="volume-label" for="volume-slider">Volume</label>
-          <input
-            type="range"
-            id="volume-slider"
-            class="volume-slider"
-            min="0"
-            max="100"
-            step="1"
-            value="65"
-            aria-label="Audio volume"
-          />
-          <span class="volume-value" id="volume-value">65%</span>
-        </div>
-
-        <div class="hud-row">
-          <!-- Floating Music Control Pill -->
-          <div class="music-pill" id="music-pill" role="region" aria-label="Background music controls">
-            <button
-              type="button"
-              class="icon-btn music-play-btn"
-              id="music-play-btn"
-              aria-label="Play music"
-              title="Play music"
-            >
-              <svg class="icon icon-play" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14z" fill="currentColor" />
-              </svg>
-              <svg class="icon icon-pause" viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="6" y="5" width="4.5" height="14" rx="1.4" fill="currentColor" />
-                <rect x="13.5" y="5" width="4.5" height="14" rx="1.4" fill="currentColor" />
-              </svg>
-              <span class="eq-bars" aria-hidden="true">
-                <span></span><span></span><span></span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              class="icon-btn music-mute-btn"
-              id="music-mute-btn"
-              aria-label="Mute audio"
-              title="Mute audio"
-            >
-              <svg class="icon icon-vol-on" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M11 5L6 9H3a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3l5 4V5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
-                <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.8a8.8 8.8 0 0 1 0 12.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-              </svg>
-              <svg class="icon icon-vol-off" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M11 5L6 9H3a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3l5 4V5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
-                <path d="M21 9l-6 6M15 9l6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-              </svg>
-            </button>
-
-            <button
-              type="button"
-              class="icon-btn music-vol-toggle"
-              id="music-vol-toggle"
-              aria-expanded="false"
-              aria-controls="volume-popover"
-              aria-label="Volume control"
-              title="Volume control"
-            >
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-                <circle cx="16" cy="7" r="2" fill="currentColor" />
-                <circle cx="10" cy="12" r="2" fill="currentColor" />
-                <circle cx="18" cy="17" r="2" fill="currentColor" />
-              </svg>
-            </button>
-          </div>
-
-          <!-- Visible Chapter Arrow Navigation (Back / Indicator / Next) -->
-          <nav class="chapter-nav" id="chapter-nav" aria-label="Chapter navigation">
-            <button
-              type="button"
-              class="nav-arrow-btn"
-              id="btn-prev"
-              aria-label="Previous chapter"
-              title="Previous"
-            >
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </button>
-
-            <div class="chapter-indicator" id="chapter-indicator" aria-live="polite">
-              <span class="indicator-label" id="indicator-label">01 / 07</span>
-              <span class="indicator-dots" id="indicator-dots" aria-hidden="true"></span>
-            </div>
-
-            <button
-              type="button"
-              class="nav-arrow-btn"
-              id="btn-next"
-              aria-label="Next chapter"
-              title="Next"
-            >
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </button>
-          </nav>
-        </div>
-      </footer>
-
-      <!-- Non-blocking interactive touch effect canvas -->
-      <canvas class="fx-canvas fx-canvas-top" id="touch-canvas" aria-hidden="true"></canvas>
-    </main>
-  </div>
-
-  <!-- Local offline audio asset (starts on first user gesture) -->
-  <audio id="bg-audio" src="./audio/garden_theme.wav" preload="auto" loop></audio>
-
-  <script type="module" src="./js/app.js"></script>
+    // Optional clean hooks for host container lifecycle
+    window.RoseScene = {
+      destroy: () => engine.destroy(),
+    };
+  </script>
 </body>
 </html>

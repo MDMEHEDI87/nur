@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Garden of Feelings"
+rootProject.name = "Multilingual Love"
 
 include(":app")

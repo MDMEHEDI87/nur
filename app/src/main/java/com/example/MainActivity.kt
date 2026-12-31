@@ -50,8 +50,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.rgb(7, 20, 38)),
-            navigationBarStyle = SystemBarStyle.dark(Color.rgb(7, 20, 38)),
+            statusBarStyle = SystemBarStyle.dark(Color.BLACK),
+            navigationBarStyle = SystemBarStyle.dark(Color.BLACK),
         )
         setContent {
             MyApplicationTheme {
@@ -81,7 +81,7 @@ private fun GardenHostScreen(onExit: () -> Unit) {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
-            setBackgroundColor(Color.rgb(7, 20, 38))
+            setBackgroundColor(Color.BLACK)
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
@@ -152,7 +152,7 @@ private fun GardenHostScreen(onExit: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MidnightNavy),
+            .background(androidx.compose.ui.graphics.Color.Black),
     ) {
         AndroidView(
             factory = { webView },
